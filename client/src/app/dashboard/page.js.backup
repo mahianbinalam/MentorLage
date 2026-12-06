@@ -1,0 +1,45 @@
+{tab === 'overview' && (
+  <div className={role === 'admin' ? 'grid3' : 'grid2'} style={{ marginTop: 24 }}>
+    {role === 'admin' ? (
+      <>
+        {[
+          ['Total users', stats?.users],
+          ['Tutors', stats?.tutors],
+          ['Students', stats?.students],
+          ['Pending approval', stats?.pending],
+          ['Approved tuitions', stats?.approved],
+          ['Revenue', `৳${stats?.revenue || 0}`]
+        ].map(([k, v]) => (
+          <div className="card" key={k}>
+            <p className="muted">{k}</p>
+            <strong style={{ fontSize: 27 }}>{v ?? '—'}</strong>
+          </div>
+        ))}
+        <div className="card">
+          <h3>Administration</h3>
+          <p className="muted">Review tutor listings, manage registered users and inspect subscription transactions.</p>
+          <button className="btn" onClick={() => setTab('tuitions')}>Review tuition posts</button>
+        </div>
+      </>
+    ) : (
+      <>
+        <div className="card">
+          <h3>{role === 'student' ? 'Track your applications' : 'Share your expertise'}</h3>
+          <p className="muted">
+            {role === 'student'
+              ? 'Review application statuses and keep your learning plans organized.'
+              : 'Post tuition opportunities and manage student applications.'}
+          </p>
+          <button className="btn" onClick={() => setTab(role === 'student' ? 'applications' : 'post')}>
+            {role === 'student' ? 'View applications' : 'Post a tuition'}
+          </button>
+        </div>
+        <div className="card">
+          <h3>Upgrade your plan</h3>
+          <p className="muted">Explore the Pro plan and its additional platform benefits.</p>
+          <button className="btn btn-outline" onClick={stripeUpgrade}>Upgrade to Pro</button>
+        </div>
+      </>
+    )}
+  </div>
+)}
