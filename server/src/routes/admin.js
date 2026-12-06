@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { ObjectId } from 'mongodb';
+import { getDB } from '../config/db.js';
+import { verifyToken, allowRoles } from '../middleware/auth.js';
+const router = Router(); router.use(verifyToken, allowRoles('admin'));
+router.get('/overview', async (req,res) => { const db=getDB(); const [users,tutors,students,pending,approved,payments]=await Promise.all([db.collection('user').countDocuments(),db.collection('user').countDocuments({role:'tutor'}),db.collection('user').countDocuments({role:'student'}),db.collection('tuitions').countDocuments({approvalStatus:'pending'}),db.collection('tuitions').countDocuments({approvalStatus:'approved'}),db.collection('payments').aggregate([{ $group:{_id:null,total:{$sum:'$amount'}}}]).toArray()]); res.json({users,tutors,students,pending,approved,revenue:payments[0]?.total||0}); });
+router.get('/users', async(req,res)=>res.json(await getDB().collection('user').find({}, {projection:{name:1,email:1,role:1,createdAt:1}}).sort({createdAt:-1}).limit(200).toArray()));
+router.get('/tuitions', async(req,res)=>res.json(await getDB().collection('tuitions').find({}).sort({createdAt:-1}).limit(200).toArray()));
+router.patch('/tuitions/:id', async(req,res)=>{ const {approvalStatus}=req.body; if(!['approved','rejected','pending'].includes(approvalStatus)) return res.status(400).json({message:'Invalid approval status'}); const result=await getDB().collection('tuitions').updateOne({_id:new ObjectId(req.params.id)},{ $set:{approvalStatus,updatedAt:new Date()} }); if(!result.matchedCount)return res.status(404).json({message:'Tuition not found'}); res.json({message:`Tuition ${approvalStatus}`}); });
+router.get('/payments', async(req,res)=>res.json(await getDB().collection('payments').find({}).sort({createdAt:-1}).limit(200).toArray()));
+export default router;

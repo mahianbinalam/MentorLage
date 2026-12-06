@@ -1,0 +1,12 @@
+import 'dotenv/config';
+import express from 'express'; import cors from 'cors'; import helmet from 'helmet'; import morgan from 'morgan'; import Stripe from 'stripe';
+import { connectDB, getDB } from './config/db.js';
+import tuitionRoutes from './routes/tuitions.js'; import applicationRoutes from './routes/applications.js'; import adminRoutes from './routes/admin.js'; import paymentRoutes from './routes/payments.js';
+const app=express();
+app.use(helmet()); app.use(cors({origin:process.env.CLIENT_URL?.split(',')||'http://localhost:3000',credentials:true})); app.use(morgan('dev'));
+app.post('/api/payments/webhook',express.raw({type:'application/json'}),async(req,res)=>{ try{const stripe=new Stripe(process.env.STRIPE_SECRET_KEY);const event=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(event.type==='checkout.session.completed'){const s=event.data.object;await getDB().collection('payments').insertOne({userId:s.metadata?.userId,email:s.customer_email,amount:s.amount_total/100,currency:s.currency,plan:s.metadata?.role,sessionId:s.id,status:'paid',createdAt:new Date()});await getDB().collection('user').updateOne({id:s.metadata?.userId},{$set:{plan:'pro'}});}res.json({received:true});}catch(e){res.status(400).send(`Webhook Error: ${e.message}`);} });
+app.use(express.json({limit:'2mb'}));
+app.get('/api/health',(req,res)=>res.json({message:'MentorLage API is running',status:'ok'}));
+app.use('/api/tuitions',tuitionRoutes);app.use('/api/applications',applicationRoutes);app.use('/api/admin',adminRoutes);app.use('/api/payments',paymentRoutes);
+app.use((req,res)=>res.status(404).json({message:'API route not found'}));
+const port=process.env.PORT||5000; connectDB().then(()=>app.listen(port,()=>console.log(`MentorLage API listening on ${port}`))).catch(e=>{console.error('Database startup failed:',e);process.exit(1);});
